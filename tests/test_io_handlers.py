@@ -17,6 +17,7 @@ from sales_analyser.models import (
     MalformedInputError,
     ProductSummary,
     SaleRecord,
+    SalesReport,
     UnsupportedFormatError,
     ValidationError,
 )
@@ -132,6 +133,7 @@ def test_writers_create_parent_dirs_overwrite_and_format_cleanly(tmp_path: Path)
         "product,total_quantity,total_revenue\n"
         "Café,3,135.00\n"
         "Mouse,3,60.00\n"
+        "TOTAL,6,195.00\n"
     ).encode("utf-8")
 
     json_out = tmp_path / "nested" / "dir" / "summary.json"
@@ -142,4 +144,33 @@ def test_writers_create_parent_dirs_overwrite_and_format_cleanly(tmp_path: Path)
     assert json.loads(text) == [
         {"product": "Café", "total_quantity": 3, "total_revenue": 135.0},
         {"product": "Mouse", "total_quantity": 3, "total_revenue": 60.0},
+        {"product": "TOTAL", "total_quantity": 6, "total_revenue": 195.0},
+    ]
+
+
+def test_writers_use_sales_report_grand_total_directly(tmp_path: Path) -> None:
+    report = SalesReport(
+        products=[
+            ProductSummary(product="Alpha", total_quantity=1, total_revenue=Decimal("0.00")),
+            ProductSummary(product="Beta", total_quantity=1, total_revenue=Decimal("0.00")),
+        ],
+        total_quantity=2,
+        total_revenue=Decimal("0.01"),
+    )
+
+    csv_out = tmp_path / "report.csv"
+    CsvSummaryWriter().write(report, csv_out)
+    assert csv_out.read_bytes() == (
+        "product,total_quantity,total_revenue\n"
+        "Alpha,1,0.00\n"
+        "Beta,1,0.00\n"
+        "TOTAL,2,0.01\n"
+    ).encode("utf-8")
+
+    json_out = tmp_path / "report.json"
+    JsonSummaryWriter().write(report, json_out)
+    assert json.loads(json_out.read_text(encoding="utf-8")) == [
+        {"product": "Alpha", "total_quantity": 1, "total_revenue": 0.0},
+        {"product": "Beta", "total_quantity": 1, "total_revenue": 0.0},
+        {"product": "TOTAL", "total_quantity": 2, "total_revenue": 0.01},
     ]

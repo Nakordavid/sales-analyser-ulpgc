@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 from typing import NoReturn, Sequence
 
-from sales_analyser.aggregator import aggregate_sales
+from sales_analyser.aggregator import summarize_sales
 from sales_analyser.io_handlers import get_reader, get_writer
 from sales_analyser.models import SalesAnalyserError
 
@@ -59,14 +59,14 @@ def run(argv: Sequence[str] | None = None) -> int:
         reader = get_reader(input_path)
         writer = get_writer(output_path, args.format)
         records = reader.read(input_path)
-        summaries = aggregate_sales(records)
-        writer.write(summaries, output_path)
+        report = summarize_sales(records)
+        writer.write(report, output_path)
     except (SalesAnalyserError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
     print(
-        f"Processed {len(records)} records across {len(summaries)} unique products. "
+        f"Processed {len(records)} records across {len(report.products)} unique products. "
         f"Summary written to {output_path}"
     )
     return 0

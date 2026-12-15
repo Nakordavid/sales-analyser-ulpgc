@@ -6,15 +6,17 @@ The application follows a clean separation of concerns divided into four small m
 1. **`models.py` (Domain Data Structures & Exceptions):**
    - `SaleRecord`: Immutable dataclass (`product: str`, `quantity: int`, `unit_price: Decimal`).
    - `ProductSummary`: Immutable dataclass (`product: str`, `total_quantity: int`, `total_revenue: Decimal`).
+   - `SalesReport`: Immutable dataclass (`products: list[ProductSummary]`, `total_quantity: int`, `total_revenue: Decimal`).
    - `SalesAnalyserError`: Domain exception hierarchy (`UnsupportedFormatError`, `MalformedInputError`, `ValidationError`) carrying clear user-facing error messages.
 2. **`validation.py` (Input Record Validation):**
    - `validate_record(raw: dict, index: int, *, allow_numeric_strings: bool = True) -> SaleRecord`: Converts and validates raw dictionary fields into a `SaleRecord` (ignoring extra keys, rejecting booleans, floats in `quantity`, non-finite values, and scientific notation in string numbers, and using 1-based line/record `index` in `ValidationError` messages).
 3. **`io_handlers.py` (Format Readers & Writers):**
    - `SaleReader` (Protocol/ABC) with `CsvSaleReader` (`utf-8-sig`, validates headers, rejects duplicate headers, blank lines, and inconsistent column counts, tracks 1-based line numbers) and `JsonSaleReader` (`utf-8`, `parse_float=Decimal`, `parse_constant` rejecting `NaN`/`Infinity`/`-Infinity`, 1-based record numbers, strict JSON field types).
-   - `SummaryWriter` (Protocol/ABC) with `CsvSummaryWriter` (`utf-8`, `lineterminator="\n"`, 2-decimal `total_revenue`) and `JsonSummaryWriter` (`utf-8`, `indent=2`, `ensure_ascii=False`, `float` `total_revenue`), both creating missing parent directories and overwriting existing output files.
+   - `SummaryWriter` (Protocol/ABC) with `CsvSummaryWriter` (`utf-8`, `lineterminator="\n"`, 2-decimal `total_revenue`, trailing `TOTAL` row) and `JsonSummaryWriter` (`utf-8`, `indent=2`, `ensure_ascii=False`, `float` `total_revenue`, trailing `"TOTAL"` object), both creating missing parent directories and overwriting existing output files.
    - Factory functions `get_reader(path: Path)` and `get_writer(path: Path, fmt: str | None)` to resolve handlers by case-insensitive extension/flag.
 4. **`aggregator.py` (Business Logic):**
    - `aggregate_sales(records: list[SaleRecord]) -> list[ProductSummary]`: Groups records by case-sensitive trimmed `product`, sums quantities and exact `Decimal` revenues, rounds final per-product total to 2 decimal places (`ROUND_HALF_UP`), and sorts alphabetically (`sorted()`) by `product`.
+   - `summarize_sales(records: list[SaleRecord]) -> SalesReport`: Computes `aggregate_sales(records)` along with overall `total_quantity` and `total_revenue` across all valid records rounded once to 2 decimal places (`ROUND_HALF_UP`).
 5. **`cli.py` & `__main__.py` (CLI Entrypoint):**
    - Parses `--input`, `--output`, and optional `--format` using an `argparse.ArgumentParser` subclass that maps argument errors to exit code `1`, orchestrates read -> aggregate -> write, prints status to `stdout`, catches `SalesAnalyserError` / `OSError` to print to `stderr`, and returns exit code `0` or `1`.
 

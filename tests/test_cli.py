@@ -32,6 +32,7 @@ def test_example_1_csv_to_json(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert json.loads(output_file.read_text(encoding="utf-8")) == [
         {"product": "Keyboard", "total_quantity": 3, "total_revenue": 135.0},
         {"product": "Mouse", "total_quantity": 3, "total_revenue": 60.0},
+        {"product": "TOTAL", "total_quantity": 6, "total_revenue": 195.0},
     ]
 
 
@@ -58,6 +59,7 @@ def test_example_2_json_to_csv(tmp_path: Path, capsys: pytest.CaptureFixture[str
         "product,total_quantity,total_revenue\n"
         "Keyboard,3,135.00\n"
         "Mouse,3,60.00\n"
+        "TOTAL,6,195.00\n"
     ).encode("utf-8")
 
 
@@ -107,6 +109,7 @@ def test_format_flag_overrides_output_extension(tmp_path: Path) -> None:
     assert exit_code == 0
     assert json.loads(output_file.read_text(encoding="utf-8")) == [
         {"product": "Pen", "total_quantity": 4, "total_revenue": 6.0},
+        {"product": "TOTAL", "total_quantity": 4, "total_revenue": 6.0},
     ]
 
 
@@ -149,4 +152,35 @@ def test_module_entrypoint_via_subprocess(tmp_path: Path) -> None:
     assert proc.returncode == 0
     assert json.loads(output_file.read_text(encoding="utf-8")) == [
         {"product": "Book", "total_quantity": 2, "total_revenue": 25.0},
+        {"product": "TOTAL", "total_quantity": 2, "total_revenue": 25.0},
+    ]
+
+
+def test_cli_grand_total_computed_across_all_valid_records(tmp_path: Path) -> None:
+    input_file = tmp_path / "fractional.json"
+    input_file.write_text(
+        json.dumps(
+            [
+                {"product": "Alpha", "quantity": 1, "unit_price": 0.004},
+                {"product": "Beta", "quantity": 1, "unit_price": 0.004},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    csv_output = tmp_path / "summary.csv"
+    json_output = tmp_path / "summary.json"
+
+    assert main(["--input", str(input_file), "--output", str(csv_output)]) == 0
+    assert main(["--input", str(input_file), "--output", str(json_output)]) == 0
+
+    assert csv_output.read_bytes() == (
+        "product,total_quantity,total_revenue\n"
+        "Alpha,1,0.00\n"
+        "Beta,1,0.00\n"
+        "TOTAL,2,0.01\n"
+    ).encode("utf-8")
+    assert json.loads(json_output.read_text(encoding="utf-8")) == [
+        {"product": "Alpha", "total_quantity": 1, "total_revenue": 0.0},
+        {"product": "Beta", "total_quantity": 1, "total_revenue": 0.0},
+        {"product": "TOTAL", "total_quantity": 2, "total_revenue": 0.01},
     ]

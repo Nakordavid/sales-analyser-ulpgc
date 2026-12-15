@@ -36,3 +36,12 @@ class ProductSummary:
     product: str
     total_quantity: int
     total_revenue: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class SalesReport:
+    """Aggregated per-product summaries and overall grand totals."""
+
+    products: list[ProductSummary]
+    total_quantity: int
+    total_revenue: Decimal
