@@ -1,0 +1,1 @@
+﻿=== GIT DIFF (main..feature/total-summary-row) ===
