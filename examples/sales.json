@@ -1,0 +1,5 @@
+[
+  {"product": "Keyboard", "quantity": 2, "unit_price": 45.00},
+  {"product": "Mouse", "quantity": 3, "unit_price": 20.00},
+  {"product": "Keyboard", "quantity": 1, "unit_price": 45.00}
+]

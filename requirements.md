@@ -11,11 +11,11 @@
 
 ## 3. Numbered Functional Requirements
 - **REQ-01 (Input Ingestion):** The application shall accept an input file path via `--input <path>` and detect the input format from the file extension (`.csv` or `.json`, case-insensitive).
-- **REQ-02 (Record Validation):** Each sale record must contain `product` (non-empty string after trimming whitespace), `quantity` (strictly positive integer $> 0$), and `unit_price` (non-negative finite number $\ge 0$, rounded/handled with exact decimal arithmetic).
-- **REQ-03 (Malformed & Invalid Input Handling):** The application shall reject unsupported file extensions, missing/unreadable files, syntactically malformed CSV/JSON files, empty datasets (no valid records), and records with missing fields or invalid values by exiting with a non-zero exit code (`1`) and printing a clear, human-readable error message to `stderr` (identifying the line/record index when applicable).
-- **REQ-04 (Aggregation by Product):** The application shall group valid records by exact trimmed `product` name, summing total `quantity` sold and calculating total `revenue` ($\sum (\text{quantity} \times \text{unit\_price})$) rounded to 2 decimal places (`ROUND_HALF_UP`). Output products shall be sorted alphabetically by `product` name for deterministic output.
-- **REQ-05 (Summary Export):** The application shall write the aggregated summary to the path specified via `--output <path>` in either CSV or JSON format, inferred from the output file extension (`.csv` or `.json`, case-insensitive), or overridden via `--format <csv|json>`.
-- **REQ-06 (CLI Feedback):** Upon successful execution, the application shall print a brief confirmation summary to `stdout` (number of processed records, unique products, and output path) and exit with code `0`.
+- **REQ-02 (Record Validation):** Each sale record must contain `product` (non-empty string after `.strip()`, rejecting non-string values), `quantity` (strictly positive integer $> 0$, rejecting booleans, floats, and scientific notation), and `unit_price` (non-negative finite number $\ge 0$, rejecting booleans, `NaN`, `Infinity`, `-Infinity`, and scientific notation in CSV strings; parsed with `Decimal` / `parse_float=Decimal` in JSON).
+- **REQ-03 (Malformed & Invalid Input Handling):** The application shall reject unsupported file extensions/formats, missing/unreadable files, invalid CLI arguments, syntactically malformed CSV/JSON files (including duplicate CSV headers, inconsistent column counts, and blank rows inside CSV), empty datasets (no valid records), and records with missing fields or invalid values by exiting with exit code `1` and printing a clear, human-readable error message to `stderr` (identifying the 1-based line/record number when applicable). Extra CSV columns or extra JSON object keys are ignored if required fields are valid.
+- **REQ-04 (Aggregation by Product):** The application shall group valid records by exact trimmed `product` name (case-sensitive), summing total `quantity` sold and calculating total `revenue` ($\sum (\text{quantity} \times \text{unit\_price})$) using exact `Decimal` arithmetic and rounding the final per-product total to 2 decimal places (`ROUND_HALF_UP`). Output products shall be sorted alphabetically (`sorted()`) by `product` name for deterministic output.
+- **REQ-05 (Summary Export):** The application shall write the aggregated summary to the path specified via `--output <path>` (creating missing parent directories automatically and overwriting existing output files) in either CSV (UTF-8, `\n` line endings, revenue formatted to 2 decimal places) or JSON (UTF-8, `indent=2`, `ensure_ascii=False`, `total_revenue` serialized as a JSON `float` converted from the rounded `Decimal`) format, inferred from the output file extension (`.csv` or `.json`, case-insensitive), or overridden via case-insensitive `--format <csv|json>`.
+- **REQ-06 (CLI Feedback):** Upon successful execution, the application shall print a brief confirmation summary to `stdout` (number of processed records, unique products, and output path) and exit with code `0`. CSV input files are read as `utf-8-sig` (supporting optional UTF-8 BOM), and JSON/output files use UTF-8.
 
 ## 4. Valid & Invalid Inputs
 ### Valid Inputs
@@ -38,9 +38,9 @@
 ### Invalid Inputs (Must Fail with Exit Code `1`)
 - Unsupported file extension (e.g., `sales.txt`, `sales.xlsx`).
 - Non-existent input path or directory passed instead of a file.
-- Malformed JSON (broken syntax, root JSON value is an object/number instead of a list) or malformed CSV (missing required headers, inconsistent column count).
+- Malformed JSON (broken syntax, `NaN`/`Infinity`/`-Infinity`, root JSON value is an object/number instead of a list, non-object element) or malformed CSV (missing required headers, duplicate headers, inconsistent column count, blank rows inside CSV).
 - Empty file or JSON list `[]` with zero records.
-- Invalid field values: empty/whitespace-only `product` (`""`, `"   "`), `quantity <= 0` (`0`, `-3`), non-integer `quantity` (`2.5`, `"abc"`), negative or non-numeric `unit_price` (`-10.00`, `"free"`, `NaN`).
+- Invalid field values: empty/whitespace-only or non-string `product` (`""`, `"   "`, `123`), `quantity <= 0` (`0`, `-3`), boolean or non-integer `quantity` (`true`, `2.5`, `2.0`, `"abc"`), boolean, negative, scientific-notation CSV string, or non-finite/non-numeric `unit_price` (`false`, `-10.00`, `"free"`, `NaN`, `Infinity`).
 
 ## 5. Acceptance Examples
 ### Example 1: Valid CSV to JSON Aggregation

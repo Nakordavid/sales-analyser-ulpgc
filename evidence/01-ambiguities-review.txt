@@ -1,0 +1,65 @@
+  After reviewing requirements.md and implementation.md, here are the ambiguities, edge cases, and missing details to
+  clarify before writing code (no files were created or modified):
+  1. Numeric Precision, Rounding, and Serialization
+  • JSON output type for total_revenue: REQ-04 specifies ROUND_HALF_UP to 2 decimal places using Decimal, and
+  Example 2 formats CSV revenues as 135.00 / 60.00. However, Example 1 shows JSON numbers 135.0 and 60.0 (which
+  Python's json module cannot emit directly from Decimal without converting to float). Should total_revenue in JSON
+  always be serialized as a float (accepting standard float formatting like 135.0), rather than a fixed-2-decimal
+  string "135.00"?
+  • When unit_price rounding occurs: REQ-02 says unit_price is "rounded/handled with exact decimal arithmetic", while
+  REQ-04 defines total revenue as ∑(quantity × unit_price) rounded to 2 decimal places. If an input has unit_price
+  with > 2 decimal places (e.g., 10.125), should it remain unrounded until the final per-product sum is rounded, or
+  be rounded per record/rejected?
+  2. Record Validation & Type Edge Cases
+
+  • JSON booleans & non-exact numeric types:
+      • In Python, isinstance(True, int) is True. Should JSON booleans (true/false) for quantity or unit_price be
+      explicitly rejected?
+      • Should JSON floats with zero fractional part for quantity (e.g., 2.0), numeric strings (e.g., "2", "25.00"),
+      or non-string product values (e.g., 123, null) be rejected?
+      • Python's json parser accepts NaN, Infinity, and -Infinity by default. Section 4 explicitly bans NaN; should
+      Infinity/-Infinity also be rejected via parse_constant / Decimal.is_finite()?
+  • Float-to-Decimal conversion in JSON: Converting a JSON float via Decimal(val) introduces binary floating-point
+  artifacts (e.g., Decimal(0.1)), whereas Decimal(str(val)) preserves the JSON representation. Confirm
+  Decimal(str(val)) (or parsing JSON floats via parse_float=Decimal) is preferred.
+  • Whitespace & formatting in numeric strings (CSV): Should leading/trailing whitespace in CSV numeric cells (e.g.,
+  Laptop, 2 , 999.50 ) be trimmed or rejected? What about signs (+2) or scientific notation (1e2)?
+  • Product grouping normalization: REQ-04 groups by "exact trimmed product name". Confirm this is case-sensitive
+  ("Laptop" ≠ "laptop"), preserves internal whitespace ("A  B" ≠ "A B"), and sorts using standard Python
+  Unicode/lexicographical order (sorted()).
+  3. CSV & JSON Input Edge Cases
+  • Extra columns / extra JSON keys: Section 4 allows product,quantity,unit_price in any column order. If a CSV has
+  extra columns or a JSON object has extra keys (e.g., date or order_id), should they be ignored or rejected?
+  • Duplicate CSV headers & inconsistent row lengths: csv.DictReader silently overwrites duplicate column names (e.g.,
+  product,quantity,unit_price,quantity) and stores extra/missing row cells under None. Should duplicate headers and
+  rows with fewer or more columns than the header both raise MalformedInputError?
+  • Blank lines & UTF-8 BOM in CSV:
+      • Should blank lines inside a CSV file (other than a standard trailing newline at EOF) be rejected as malformed
+      rows?
+      • Should CSV files with a UTF-8 BOM (\ufeff, common in Excel exports) be accepted (utf-8-sig), and should UTF-8
+      be assumed for all file I/O?
+  • 1-based vs. 0-based index in error messages: REQ-03 and Example 3 reference line/record 3 for the second data row
+  in CSV (1-based file line including header). For JSON records (validate_record(raw, index) in implementation.md:11),
+  should error messages report a 1-based record number (record 1) or 0-based index (index 0)?
+
+  4. CLI, Output Handling & Packaging Details
+
+  • Output directory creation & overwrites: Example 1 writes to out/summary.json. If out/ does not exist, should the
+  CLI create parent directories automatically or fail with exit code 1? Also, should existing output files be
+  overwritten silently?
+  • --format override & argparse exit codes:
+      • REQ-05 allows overriding the output format with --format <csv|json>. Should --format be case-insensitive (e.g.,
+      JSON), and should it succeed even if --output has a non-.csv/.json extension (e.g., --output report.txt --
+      format json)?
+      • Standard argparse exits with code 2 when required flags (--input, --output) are missing or --format gets an
+      invalid choice, whereas REQ-03 specifies exit code 1 for invalid arguments/unsupported formats. Should argparse
+      errors stay exit code 2 or be mapped to 1?
+  • CSV line endings & JSON formatting: On Windows, Python's csv.writer defaults to \r\n unless lineterminator="\n"
+  is set, and json.dump defaults to compact single-line output unless indent=2 and ensure_ascii=False are specified.
+  Do tests or consumers expect \n line endings and pretty-printed JSON?
+  • stdout confirmation format: REQ-06 specifies reporting processed record count, unique product count, and output
+  path to stdout, without a fixed format string. Any exact phrasing required?
+  • src/ layout vs. python -m sales_analyser: implementation.md:4 uses src/sales_analyser/, while
+  requirements.md:8-10 runs python -m sales_analyser and pytest -v. Confirm pyproject.toml (with pip install -e .
+  locally and pip install . in Dockerfile, plus pytest pythonpath = ["src"] if needed) is the intended packaging
+  approach so both commands work without manually setting PYTHONPATH.

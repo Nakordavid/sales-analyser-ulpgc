@@ -8,15 +8,15 @@ The application follows a clean separation of concerns divided into four small m
    - `ProductSummary`: Immutable dataclass (`product: str`, `total_quantity: int`, `total_revenue: Decimal`).
    - `SalesAnalyserError`: Domain exception hierarchy (`UnsupportedFormatError`, `MalformedInputError`, `ValidationError`) carrying clear user-facing error messages.
 2. **`validation.py` (Input Record Validation):**
-   - `validate_record(raw: dict, index: int) -> SaleRecord`: Converts and validates raw dictionary fields into a `SaleRecord`, raising `ValidationError` with record index details on invalid data.
+   - `validate_record(raw: dict, index: int, *, allow_numeric_strings: bool = True) -> SaleRecord`: Converts and validates raw dictionary fields into a `SaleRecord` (ignoring extra keys, rejecting booleans, floats in `quantity`, non-finite values, and scientific notation in string numbers, and using 1-based line/record `index` in `ValidationError` messages).
 3. **`io_handlers.py` (Format Readers & Writers):**
-   - `SaleReader` (Protocol/ABC) with `CsvSaleReader` and `JsonSaleReader`.
-   - `SummaryWriter` (Protocol/ABC) with `CsvSummaryWriter` and `JsonSummaryWriter`.
-   - Factory functions `get_reader(path: Path)` and `get_writer(path: Path, fmt: str | None)` to resolve handlers by extension/flag.
+   - `SaleReader` (Protocol/ABC) with `CsvSaleReader` (`utf-8-sig`, validates headers, rejects duplicate headers, blank lines, and inconsistent column counts, tracks 1-based line numbers) and `JsonSaleReader` (`utf-8`, `parse_float=Decimal`, `parse_constant` rejecting `NaN`/`Infinity`/`-Infinity`, 1-based record numbers, strict JSON field types).
+   - `SummaryWriter` (Protocol/ABC) with `CsvSummaryWriter` (`utf-8`, `lineterminator="\n"`, 2-decimal `total_revenue`) and `JsonSummaryWriter` (`utf-8`, `indent=2`, `ensure_ascii=False`, `float` `total_revenue`), both creating missing parent directories and overwriting existing output files.
+   - Factory functions `get_reader(path: Path)` and `get_writer(path: Path, fmt: str | None)` to resolve handlers by case-insensitive extension/flag.
 4. **`aggregator.py` (Business Logic):**
-   - `aggregate_sales(records: list[SaleRecord]) -> list[ProductSummary]`: Groups records by `product`, sums quantities and `Decimal` revenues, rounds to 2 decimal places (`ROUND_HALF_UP`), and sorts alphabetically by `product`.
+   - `aggregate_sales(records: list[SaleRecord]) -> list[ProductSummary]`: Groups records by case-sensitive trimmed `product`, sums quantities and exact `Decimal` revenues, rounds final per-product total to 2 decimal places (`ROUND_HALF_UP`), and sorts alphabetically (`sorted()`) by `product`.
 5. **`cli.py` & `__main__.py` (CLI Entrypoint):**
-   - Parses `--input`, `--output`, and optional `--format` using `argparse`, orchestrates read -> aggregate -> write, prints status to `stdout`, catches `SalesAnalyserError` / `OSError` to print to `stderr`, and returns exit code `0` or `1`.
+   - Parses `--input`, `--output`, and optional `--format` using an `argparse.ArgumentParser` subclass that maps argument errors to exit code `1`, orchestrates read -> aggregate -> write, prints status to `stdout`, catches `SalesAnalyserError` / `OSError` to print to `stderr`, and returns exit code `0` or `1`.
 
 ## 2. Course Principles: SOLID & Design Patterns Justification
 
@@ -44,7 +44,7 @@ The application follows a clean separation of concerns divided into four small m
 
 | Step | Task & Files | Linked Requirements | Verification Check |
 | :--- | :--- | :--- | :--- |
-| **Step 1** | Create project layout (`src/sales_analyser/__init__.py`, `models.py`, `pyproject.toml` or `setup.py`, `requirements-dev.txt`). | REQ-02, REQ-03 | `python -c "import sales_analyser"` exits `0`. |
+| **Step 1** | Create project layout (`src/sales_analyser/__init__.py`, `models.py`, `pyproject.toml`, `requirements-dev.txt`). | REQ-02, REQ-03 | `python -c "import sales_analyser"` exits `0`. |
 | **Step 2** | Implement `validation.py` with strict checks for `product`, `quantity`, and `unit_price` using `Decimal`. | REQ-02, REQ-03 | Unit tests in `tests/test_validation.py` pass for valid records and raise `ValidationError` on empty names, `quantity <= 0`, floats in quantity, and negative/non-numeric prices. |
 | **Step 3** | Implement `aggregator.py` (`aggregate_sales`) with `Decimal` arithmetic and alphabetical sorting. | REQ-04 | Unit tests in `tests/test_aggregator.py` verify grouping, exact totals, rounding, and alphabetical order. |
 | **Step 4** | Implement `io_handlers.py` (`CsvSaleReader`, `JsonSaleReader`, `CsvSummaryWriter`, `JsonSummaryWriter`, and factories). | REQ-01, REQ-03, REQ-05 | Unit tests in `tests/test_io_handlers.py` verify valid CSV/JSON round-trips and `MalformedInputError` / `UnsupportedFormatError` on corrupt files, empty inputs, and unknown extensions. |
