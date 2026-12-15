@@ -1,1 +1,610 @@
-﻿=== GIT DIFF (main..feature/total-summary-row) ===
+﻿=== GIT DIFF (v0.1.0..v0.2.0) ===
+ evidence/06-feature-total-summary-pytest.txt | 88 ++++++++++++++++++++++++++++
+ implementation.md                            |  4 +-
+ requirements.md                              |  8 ++-
+ src/sales_analyser/__init__.py               |  5 +-
+ src/sales_analyser/aggregator.py             | 54 +++++++++++------
+ src/sales_analyser/cli.py                    |  8 +--
+ src/sales_analyser/io_handlers.py            | 51 +++++++++++++---
+ src/sales_analyser/models.py                 |  9 +++
+ tests/test_aggregator.py                     | 53 ++++++++++++++++-
+ tests/test_cli.py                            | 34 +++++++++++
+ tests/test_io_handlers.py                    | 31 ++++++++++
+ 11 files changed, 310 insertions(+), 35 deletions(-)
+diff --git a/evidence/06-feature-total-summary-pytest.txt b/evidence/06-feature-total-summary-pytest.txt
+new file mode 100644
+index 0000000..58c52f0
+--- /dev/null
++++ b/evidence/06-feature-total-summary-pytest.txt
+@@ -0,0 +1,88 @@
++´╗┐============================= test session starts =============================
++platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\usuario\AppData\Local\Programs\Python\Python312\python.exe
++cachedir: .pytest_cache
++rootdir: C:\Users\usuario\mi-proyecto
++configfile: pyproject.toml
++testpaths: tests
++collecting ... collected 78 items
++
++tests/test_aggregator.py::test_aggregate_sales_groups_sorts_and_rounds_half_up PASSED [  1%]
++tests/test_aggregator.py::test_aggregate_sales_rounds_after_summing_and_uses_round_half_up PASSED [  2%]
++tests/test_aggregator.py::test_aggregate_sales_preserves_case_sensitivity PASSED [  3%]
++tests/test_aggregator.py::test_summarize_sales_computes_grand_total_across_all_valid_records PASSED [  5%]
++tests/test_aggregator.py::test_summarize_sales_rounds_grand_total_once_across_all_records PASSED [  6%]
++tests/test_aggregator.py::test_summarize_sales_handles_empty_records PASSED [  7%]
++tests/test_cli.py::test_example_1_csv_to_json PASSED                     [  8%]
++tests/test_cli.py::test_example_2_json_to_csv PASSED                     [ 10%]
++tests/test_cli.py::test_example_3_invalid_record_fail_fast_no_output_created PASSED [ 11%]
++tests/test_cli.py::test_example_4_unsupported_format PASSED              [ 12%]
++tests/test_cli.py::test_format_flag_overrides_output_extension PASSED    [ 14%]
++tests/test_cli.py::test_cli_missing_arguments_returns_exit_code_1 PASSED [ 15%]
++tests/test_cli.py::test_module_entrypoint_via_subprocess PASSED          [ 16%]
++tests/test_cli.py::test_cli_grand_total_computed_across_all_valid_records PASSED [ 17%]
++tests/test_io_handlers.py::test_get_reader_and_writer_case_insensitive_and_format_override PASSED [ 19%]
++tests/test_io_handlers.py::test_csv_reader_supports_reordered_extra_columns_bom_and_quotes PASSED [ 20%]
++tests/test_io_handlers.py::test_csv_reader_rejects_malformed_structures[-empty] PASSED [ 21%]
++tests/test_io_handlers.py::test_csv_reader_rejects_malformed_structures[product,quantity,unit_price\n-no sales records] PASSED [ 23%]
++tests/test_io_handlers.py::test_csv_reader_rejects_malformed_structures[product,quantity\nMouse,1\n-missing required header] PASSED [ 24%]
++tests/test_io_handlers.py::test_csv_reader_rejects_malformed_structures[product,quantity,unit_price,quantity\nMouse,1,10,1\n-duplicate header] PASSED [ 25%]
++tests/test_io_handlers.py::test_csv_reader_rejects_malformed_structures[product,quantity,unit_price\n\nMouse,1,10\n-Line 2: blank row] PASSED [ 26%]
++tests/test_io_handlers.py::test_csv_reader_rejects_malformed_structures[product,quantity,unit_price\nMouse,1\n-Line 2: inconsistent column count] PASSED [ 28%]
++tests/test_io_handlers.py::test_csv_reader_reports_1_based_line_number_on_invalid_row PASSED [ 29%]
++tests/test_io_handlers.py::test_json_reader_parses_valid_data_and_ignores_extra_keys PASSED [ 30%]
++tests/test_io_handlers.py::test_json_reader_rejects_malformed_and_invalid_inputs[{bad json-MalformedInputError-Malformed JSON] PASSED [ 32%]
++tests/test_io_handlers.py::test_json_reader_rejects_malformed_and_invalid_inputs[{"product": "A", "quantity": 1, "unit_price": 5}-MalformedInputError-root value must be a JSON array] PASSED [ 33%]
++tests/test_io_handlers.py::test_json_reader_rejects_malformed_and_invalid_inputs[[]-MalformedInputError-no sales records] PASSED [ 34%]
++tests/test_io_handlers.py::test_json_reader_rejects_malformed_and_invalid_inputs[[123]-MalformedInputError-Record 1: expected a JSON object] PASSED [ 35%]
++tests/test_io_handlers.py::test_json_reader_rejects_malformed_and_invalid_inputs[[{"product": "A", "quantity": 1, "unit_price": NaN}]-MalformedInputError-NaN] PASSED [ 37%]
++tests/test_io_handlers.py::test_json_reader_rejects_malformed_and_invalid_inputs[[{"product": "A", "quantity": 1, "unit_price": Infinity}]-MalformedInputError-Infinity] PASSED [ 38%]
++tests/test_io_handlers.py::test_json_reader_rejects_malformed_and_invalid_inputs[[{"product": "A", "quantity": true, "unit_price": 5}]-ValidationError-Record 1:.*quantity] PASSED [ 39%]
++tests/test_io_handlers.py::test_json_reader_rejects_malformed_and_invalid_inputs[[{"product": "A", "quantity": "2", "unit_price": 5}]-ValidationError-Record 1:.*quantity] PASSED [ 41%]
++tests/test_io_handlers.py::test_writers_create_parent_dirs_overwrite_and_format_cleanly PASSED [ 42%]
++tests/test_io_handlers.py::test_writers_use_sales_report_grand_total_directly PASSED [ 43%]
++tests/test_validation.py::test_validate_record_accepts_valid_csv_strings_and_extra_keys PASSED [ 44%]
++tests/test_validation.py::test_validate_record_accepts_zero_unit_price_and_native_types PASSED [ 46%]
++tests/test_validation.py::test_validate_record_normalizes_negative_zero_price PASSED [ 47%]
++tests/test_validation.py::test_validate_record_rejects_invalid_product[] PASSED [ 48%]
++tests/test_validation.py::test_validate_record_rejects_invalid_product[   ] PASSED [ 50%]
++tests/test_validation.py::test_validate_record_rejects_invalid_product[\t\n] PASSED [ 51%]
++tests/test_validation.py::test_validate_record_rejects_invalid_product[None] PASSED [ 52%]
++tests/test_validation.py::test_validate_record_rejects_invalid_product[123] PASSED [ 53%]
++tests/test_validation.py::test_validate_record_rejects_invalid_product[True] PASSED [ 55%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[0_0] PASSED [ 56%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[-3] PASSED [ 57%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[True] PASSED [ 58%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[False] PASSED [ 60%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[2.5_0] PASSED [ 61%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[2.0_0] PASSED [ 62%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[0_1] PASSED [ 64%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[-2] PASSED [ 65%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[2.5_1] PASSED [ 66%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[2.0_1] PASSED [ 67%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[1e2] PASSED [ 69%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[1_000] PASSED [ 70%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[abc] PASSED [ 71%]
++tests/test_validation.py::test_validate_record_rejects_invalid_quantity[] PASSED [ 73%]
++tests/test_validation.py::test_validate_record_rejects_string_numbers_when_disallowed PASSED [ 74%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[-0.01] PASSED [ 75%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[-10] PASSED [ 76%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[True] PASSED [ 78%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[False] PASSED [ 79%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[nan] PASSED [ 80%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[inf] PASSED [ 82%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[-inf] PASSED [ 83%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[bad_price7] PASSED [ 84%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[bad_price8] PASSED [ 85%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[bad_price9] PASSED [ 87%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[-10.00] PASSED [ 88%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[NaN] PASSED [ 89%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[Infinity] PASSED [ 91%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[-Infinity] PASSED [ 92%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[free] PASSED [ 93%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[1e2] PASSED [ 94%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[1_000] PASSED [ 96%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[] PASSED [ 97%]
++tests/test_validation.py::test_validate_record_rejects_invalid_unit_price[.] PASSED [ 98%]
++tests/test_validation.py::test_validate_record_rejects_missing_fields PASSED [100%]
++
++============================= 78 passed in 0.49s ==============================
+diff --git a/implementation.md b/implementation.md
+index 6125837..cb7dfbb 100644
+--- a/implementation.md
++++ b/implementation.md
+@@ -6,15 +6,17 @@ The application follows a clean separation of concerns divided into four small m
+ 1. **`models.py` (Domain Data Structures & Exceptions):**
+    - `SaleRecord`: Immutable dataclass (`product: str`, `quantity: int`, `unit_price: Decimal`).
+    - `ProductSummary`: Immutable dataclass (`product: str`, `total_quantity: int`, `total_revenue: Decimal`).
++   - `SalesReport`: Immutable dataclass (`products: list[ProductSummary]`, `total_quantity: int`, `total_revenue: Decimal`).
+    - `SalesAnalyserError`: Domain exception hierarchy (`UnsupportedFormatError`, `MalformedInputError`, `ValidationError`) carrying clear user-facing error messages.
+ 2. **`validation.py` (Input Record Validation):**
+    - `validate_record(raw: dict, index: int, *, allow_numeric_strings: bool = True) -> SaleRecord`: Converts and validates raw dictionary fields into a `SaleRecord` (ignoring extra keys, rejecting booleans, floats in `quantity`, non-finite values, and scientific notation in string numbers, and using 1-based line/record `index` in `ValidationError` messages).
+ 3. **`io_handlers.py` (Format Readers & Writers):**
+    - `SaleReader` (Protocol/ABC) with `CsvSaleReader` (`utf-8-sig`, validates headers, rejects duplicate headers, blank lines, and inconsistent column counts, tracks 1-based line numbers) and `JsonSaleReader` (`utf-8`, `parse_float=Decimal`, `parse_constant` rejecting `NaN`/`Infinity`/`-Infinity`, 1-based record numbers, strict JSON field types).
+-   - `SummaryWriter` (Protocol/ABC) with `CsvSummaryWriter` (`utf-8`, `lineterminator="\n"`, 2-decimal `total_revenue`) and `JsonSummaryWriter` (`utf-8`, `indent=2`, `ensure_ascii=False`, `float` `total_revenue`), both creating missing parent directories and overwriting existing output files.
++   - `SummaryWriter` (Protocol/ABC) with `CsvSummaryWriter` (`utf-8`, `lineterminator="\n"`, 2-decimal `total_revenue`, trailing `TOTAL` row) and `JsonSummaryWriter` (`utf-8`, `indent=2`, `ensure_ascii=False`, `float` `total_revenue`, trailing `"TOTAL"` object), both creating missing parent directories and overwriting existing output files.
+    - Factory functions `get_reader(path: Path)` and `get_writer(path: Path, fmt: str | None)` to resolve handlers by case-insensitive extension/flag.
+ 4. **`aggregator.py` (Business Logic):**
+    - `aggregate_sales(records: list[SaleRecord]) -> list[ProductSummary]`: Groups records by case-sensitive trimmed `product`, sums quantities and exact `Decimal` revenues, rounds final per-product total to 2 decimal places (`ROUND_HALF_UP`), and sorts alphabetically (`sorted()`) by `product`.
++   - `summarize_sales(records: list[SaleRecord]) -> SalesReport`: Computes `aggregate_sales(records)` along with overall `total_quantity` and `total_revenue` across all valid records rounded once to 2 decimal places (`ROUND_HALF_UP`).
+ 5. **`cli.py` & `__main__.py` (CLI Entrypoint):**
+    - Parses `--input`, `--output`, and optional `--format` using an `argparse.ArgumentParser` subclass that maps argument errors to exit code `1`, orchestrates read -> aggregate -> write, prints status to `stdout`, catches `SalesAnalyserError` / `OSError` to print to `stderr`, and returns exit code `0` or `1`.
+ 
+diff --git a/requirements.md b/requirements.md
+index 0164d12..787216a 100644
+--- a/requirements.md
++++ b/requirements.md
+@@ -13,8 +13,8 @@
+ - **REQ-01 (Input Ingestion):** The application shall accept an input file path via `--input <path>` and detect the input format from the file extension (`.csv` or `.json`, case-insensitive).
+ - **REQ-02 (Record Validation):** Each sale record must contain `product` (non-empty string after `.strip()`, rejecting non-string values), `quantity` (strictly positive integer $> 0$, rejecting booleans, floats, and scientific notation), and `unit_price` (non-negative finite number $\ge 0$, rejecting booleans, `NaN`, `Infinity`, `-Infinity`, and scientific notation in CSV strings; parsed with `Decimal` / `parse_float=Decimal` in JSON).
+ - **REQ-03 (Malformed & Invalid Input Handling):** The application shall reject unsupported file extensions/formats, missing/unreadable files, invalid CLI arguments, syntactically malformed CSV/JSON files (including duplicate CSV headers, inconsistent column counts, and blank rows inside CSV), empty datasets (no valid records), and records with missing fields or invalid values by exiting with exit code `1` and printing a clear, human-readable error message to `stderr` (identifying the 1-based line/record number when applicable). Extra CSV columns or extra JSON object keys are ignored if required fields are valid.
+-- **REQ-04 (Aggregation by Product):** The application shall group valid records by exact trimmed `product` name (case-sensitive), summing total `quantity` sold and calculating total `revenue` ($\sum (\text{quantity} \times \text{unit\_price})$) using exact `Decimal` arithmetic and rounding the final per-product total to 2 decimal places (`ROUND_HALF_UP`). Output products shall be sorted alphabetically (`sorted()`) by `product` name for deterministic output.
+-- **REQ-05 (Summary Export):** The application shall write the aggregated summary to the path specified via `--output <path>` (creating missing parent directories automatically and overwriting existing output files) in either CSV (UTF-8, `\n` line endings, revenue formatted to 2 decimal places) or JSON (UTF-8, `indent=2`, `ensure_ascii=False`, `total_revenue` serialized as a JSON `float` converted from the rounded `Decimal`) format, inferred from the output file extension (`.csv` or `.json`, case-insensitive), or overridden via case-insensitive `--format <csv|json>`.
++- **REQ-04 (Aggregation by Product & Grand Total):** The application shall group valid records by exact trimmed `product` name (case-sensitive), summing total `quantity` sold and calculating total `revenue` ($\sum (\text{quantity} \times \text{unit\_price})$) using exact `Decimal` arithmetic and rounding the final per-product total to 2 decimal places (`ROUND_HALF_UP`). Output products shall be sorted alphabetically (`sorted()`) by `product` name for deterministic output. It shall also compute the overall `total_quantity` and `total_revenue` across all valid records using exact `Decimal` arithmetic rounded once to 2 decimal places (`ROUND_HALF_UP`).
++- **REQ-05 (Summary Export):** The application shall write the aggregated summary to the path specified via `--output <path>` (creating missing parent directories automatically and overwriting existing output files) in either CSV (UTF-8, `\n` line endings, revenue formatted to 2 decimal places) or JSON (UTF-8, `indent=2`, `ensure_ascii=False`, `total_revenue` serialized as a JSON `float` converted from the rounded `Decimal`) format, inferred from the output file extension (`.csv` or `.json`, case-insensitive), or overridden via case-insensitive `--format <csv|json>`. Both CSV and JSON outputs shall append a final `"TOTAL"` summary row/entry containing the overall `total_quantity` and `total_revenue`.
+ - **REQ-06 (CLI Feedback):** Upon successful execution, the application shall print a brief confirmation summary to `stdout` (number of processed records, unique products, and output path) and exit with code `0`. CSV input files are read as `utf-8-sig` (supporting optional UTF-8 BOM), and JSON/output files use UTF-8.
+ 
+ ## 4. Valid & Invalid Inputs
+@@ -57,7 +57,8 @@
+   ```json
+   [
+     {"product": "Keyboard", "total_quantity": 3, "total_revenue": 135.0},
+-    {"product": "Mouse", "total_quantity": 3, "total_revenue": 60.0}
++    {"product": "Mouse", "total_quantity": 3, "total_revenue": 60.0},
++    {"product": "TOTAL", "total_quantity": 6, "total_revenue": 195.0}
+   ]
+   ```
+ 
+@@ -69,6 +70,7 @@
+   product,total_quantity,total_revenue
+   Keyboard,3,135.00
+   Mouse,3,60.00
++  TOTAL,6,195.00
+   ```
+ 
+ ### Example 3: Invalid Record Rejection (Fail-Fast)
+diff --git a/src/sales_analyser/__init__.py b/src/sales_analyser/__init__.py
+index b314042..bf049cd 100644
+--- a/src/sales_analyser/__init__.py
++++ b/src/sales_analyser/__init__.py
+@@ -1,6 +1,6 @@
+ """Sales Analyser package for validating and aggregating sales records."""
+ 
+-from sales_analyser.aggregator import aggregate_sales
++from sales_analyser.aggregator import aggregate_sales, summarize_sales
+ from sales_analyser.io_handlers import (
+     CsvSaleReader,
+     CsvSummaryWriter,
+@@ -16,6 +16,7 @@ from sales_analyser.models import (
+     ProductSummary,
+     SaleRecord,
+     SalesAnalyserError,
++    SalesReport,
+     UnsupportedFormatError,
+     ValidationError,
+ )
+@@ -31,11 +32,13 @@ __all__ = [
+     "SaleReader",
+     "SaleRecord",
+     "SalesAnalyserError",
++    "SalesReport",
+     "SummaryWriter",
+     "UnsupportedFormatError",
+     "ValidationError",
+     "aggregate_sales",
+     "get_reader",
+     "get_writer",
++    "summarize_sales",
+     "validate_record",
+ ]
+diff --git a/src/sales_analyser/aggregator.py b/src/sales_analyser/aggregator.py
+index 5e975f6..1229778 100644
+--- a/src/sales_analyser/aggregator.py
++++ b/src/sales_analyser/aggregator.py
+@@ -3,32 +3,52 @@
+ from collections import defaultdict
+ from decimal import Decimal, ROUND_HALF_UP
+ 
+-from sales_analyser.models import ProductSummary, SaleRecord
++from sales_analyser.models import ProductSummary, SaleRecord, SalesReport
+ 
+ _TWO_DECIMAL_PLACES = Decimal("0.01")
+ 
+ 
+-def aggregate_sales(records: list[SaleRecord]) -> list[ProductSummary]:
+-    """Group validated sales by product, sum quantities/revenue, and sort alphabetically."""
++def round_revenue(amount: Decimal) -> Decimal:
++    """Round a monetary Decimal amount to 2 decimal places using ROUND_HALF_UP."""
++    rounded = amount.quantize(_TWO_DECIMAL_PLACES, rounding=ROUND_HALF_UP)
++    return Decimal("0.00") if rounded == 0 else rounded
++
++
++def _aggregate(records: list[SaleRecord]) -> tuple[list[ProductSummary], int, Decimal]:
+     quantities: dict[str, int] = defaultdict(int)
+     revenues: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
++    overall_quantity = 0
++    overall_revenue = Decimal("0")
+ 
+     for record in records:
++        line_revenue = record.quantity * record.unit_price
+         quantities[record.product] += record.quantity
+-        revenues[record.product] += record.quantity * record.unit_price
++        revenues[record.product] += line_revenue
++        overall_quantity += record.quantity
++        overall_revenue += line_revenue
+ 
+-    summaries: list[ProductSummary] = []
+-    for product in sorted(quantities):
+-        rounded_revenue = revenues[product].quantize(
+-            _TWO_DECIMAL_PLACES, rounding=ROUND_HALF_UP
+-        )
+-        if rounded_revenue == 0:
+-            rounded_revenue = Decimal("0.00")
+-        summaries.append(
+-            ProductSummary(
+-                product=product,
+-                total_quantity=quantities[product],
+-                total_revenue=rounded_revenue,
+-            )
++    summaries = [
++        ProductSummary(
++            product=product,
++            total_quantity=quantities[product],
++            total_revenue=round_revenue(revenues[product]),
+         )
++        for product in sorted(quantities)
++    ]
++    return summaries, overall_quantity, round_revenue(overall_revenue)
++
++
++def aggregate_sales(records: list[SaleRecord]) -> list[ProductSummary]:
++    """Group validated sales by product, sum quantities/revenue, and sort alphabetically."""
++    summaries, _, _ = _aggregate(records)
+     return summaries
++
++
++def summarize_sales(records: list[SaleRecord]) -> SalesReport:
++    """Aggregate sales by product and compute grand totals across all valid records."""
++    summaries, total_quantity, total_revenue = _aggregate(records)
++    return SalesReport(
++        products=summaries,
++        total_quantity=total_quantity,
++        total_revenue=total_revenue,
++    )
+diff --git a/src/sales_analyser/cli.py b/src/sales_analyser/cli.py
+index 28df05e..02b7c51 100644
+--- a/src/sales_analyser/cli.py
++++ b/src/sales_analyser/cli.py
+@@ -5,7 +5,7 @@ from pathlib import Path
+ import sys
+ from typing import NoReturn, Sequence
+ 
+-from sales_analyser.aggregator import aggregate_sales
++from sales_analyser.aggregator import summarize_sales
+ from sales_analyser.io_handlers import get_reader, get_writer
+ from sales_analyser.models import SalesAnalyserError
+ 
+@@ -59,14 +59,14 @@ def run(argv: Sequence[str] | None = None) -> int:
+         reader = get_reader(input_path)
+         writer = get_writer(output_path, args.format)
+         records = reader.read(input_path)
+-        summaries = aggregate_sales(records)
+-        writer.write(summaries, output_path)
++        report = summarize_sales(records)
++        writer.write(report, output_path)
+     except (SalesAnalyserError, OSError) as exc:
+         print(f"Error: {exc}", file=sys.stderr)
+         return 1
+ 
+     print(
+-        f"Processed {len(records)} records across {len(summaries)} unique products. "
++        f"Processed {len(records)} records across {len(report.products)} unique products. "
+         f"Summary written to {output_path}"
+     )
+     return 0
+diff --git a/src/sales_analyser/io_handlers.py b/src/sales_analyser/io_handlers.py
+index 0a8b3d6..5885289 100644
+--- a/src/sales_analyser/io_handlers.py
++++ b/src/sales_analyser/io_handlers.py
+@@ -6,17 +6,20 @@ import json
+ import os
+ from pathlib import Path
+ import tempfile
+-from typing import Any, Protocol
++from typing import Any, Protocol, Sequence
+ 
++from sales_analyser.aggregator import round_revenue
+ from sales_analyser.models import (
+     MalformedInputError,
+     ProductSummary,
+     SaleRecord,
++    SalesReport,
+     UnsupportedFormatError,
+ )
+ from sales_analyser.validation import validate_record
+ 
+ _REQUIRED_CSV_HEADERS = ("product", "quantity", "unit_price")
++_TOTAL_ROW_LABEL = "TOTAL"
+ 
+ 
+ class SaleReader(Protocol):
+@@ -29,8 +32,10 @@ class SaleReader(Protocol):
+ class SummaryWriter(Protocol):
+     """Strategy interface for writing aggregated product summaries to disk."""
+ 
+-    def write(self, summaries: list[ProductSummary], path: Path) -> None:
+-        """Serialize product summaries to the given file path."""
++    def write(
++        self, summaries: Sequence[ProductSummary] | SalesReport, path: Path
++    ) -> None:
++        """Serialize product summaries and grand total to the given file path."""
+ 
+ 
+ def _ensure_readable_file(path: Path) -> None:
+@@ -177,14 +182,43 @@ class JsonSaleReader:
+         return records
+ 
+ 
++def _build_output_rows(
++    summaries: Sequence[ProductSummary] | SalesReport,
++) -> list[ProductSummary]:
++    """Return product rows followed by the overall TOTAL summary row."""
++    if isinstance(summaries, SalesReport):
++        products = list(summaries.products)
++        total_quantity = summaries.total_quantity
++        total_revenue = summaries.total_revenue
++    else:
++        products = list(summaries)
++        total_quantity = sum(item.total_quantity for item in products)
++        total_revenue = round_revenue(
++            sum((item.total_revenue for item in products), Decimal("0"))
++        )
++
++    return [
++        *products,
++        ProductSummary(
++            product=_TOTAL_ROW_LABEL,
++            total_quantity=total_quantity,
++            total_revenue=total_revenue,
++        ),
++    ]
++
++
+ class CsvSummaryWriter:
+     """Writes aggregated product summaries in CSV format."""
+ 
+-    def write(self, summaries: list[ProductSummary], path: Path) -> None:
++    def write(
++        self, summaries: Sequence[ProductSummary] | SalesReport, path: Path
++    ) -> None:
++        rows = _build_output_rows(summaries)
++
+         def _write(handle: Any) -> None:
+             writer = csv.writer(handle, lineterminator="\n")
+             writer.writerow(["product", "total_quantity", "total_revenue"])
+-            for summary in summaries:
++            for summary in rows:
+                 writer.writerow(
+                     [
+                         summary.product,
+@@ -199,14 +233,17 @@ class CsvSummaryWriter:
+ class JsonSummaryWriter:
+     """Writes aggregated product summaries in JSON format."""
+ 
+-    def write(self, summaries: list[ProductSummary], path: Path) -> None:
++    def write(
++        self, summaries: Sequence[ProductSummary] | SalesReport, path: Path
++    ) -> None:
++        rows = _build_output_rows(summaries)
+         payload = [
+             {
+                 "product": summary.product,
+                 "total_quantity": summary.total_quantity,
+                 "total_revenue": float(summary.total_revenue),
+             }
+-            for summary in summaries
++            for summary in rows
+         ]
+ 
+         def _write(handle: Any) -> None:
+diff --git a/src/sales_analyser/models.py b/src/sales_analyser/models.py
+index 5eca76e..6b0b00b 100644
+--- a/src/sales_analyser/models.py
++++ b/src/sales_analyser/models.py
+@@ -36,3 +36,12 @@ class ProductSummary:
+     product: str
+     total_quantity: int
+     total_revenue: Decimal
++
++
++@dataclass(frozen=True, slots=True)
++class SalesReport:
++    """Aggregated per-product summaries and overall grand totals."""
++
++    products: list[ProductSummary]
++    total_quantity: int
++    total_revenue: Decimal
+diff --git a/tests/test_aggregator.py b/tests/test_aggregator.py
+index 144c8f2..c4916e0 100644
+--- a/tests/test_aggregator.py
++++ b/tests/test_aggregator.py
+@@ -2,8 +2,8 @@
+ 
+ from decimal import Decimal
+ 
+-from sales_analyser.aggregator import aggregate_sales
+-from sales_analyser.models import ProductSummary, SaleRecord
++from sales_analyser.aggregator import aggregate_sales, summarize_sales
++from sales_analyser.models import ProductSummary, SaleRecord, SalesReport
+ 
+ 
+ def test_aggregate_sales_groups_sorts_and_rounds_half_up() -> None:
+@@ -59,3 +59,52 @@ def test_aggregate_sales_preserves_case_sensitivity() -> None:
+     assert [item.product for item in result] == ["Laptop", "laptop"]
+     assert result[0].total_revenue == Decimal("2000.00")
+     assert result[1].total_revenue == Decimal("500.00")
++
++
++def test_summarize_sales_computes_grand_total_across_all_valid_records() -> None:
++    records = [
++        SaleRecord(product="Mouse", quantity=3, unit_price=Decimal("20.00")),
++        SaleRecord(product="Keyboard", quantity=2, unit_price=Decimal("45.00")),
++        SaleRecord(product="Keyboard", quantity=1, unit_price=Decimal("45.00")),
++    ]
++    report = summarize_sales(records)
++    assert report == SalesReport(
++        products=[
++            ProductSummary(
++                product="Keyboard",
++                total_quantity=3,
++                total_revenue=Decimal("135.00"),
++            ),
++            ProductSummary(
++                product="Mouse",
++                total_quantity=3,
++                total_revenue=Decimal("60.00"),
++            ),
++        ],
++        total_quantity=6,
++        total_revenue=Decimal("195.00"),
++    )
++
++
++def test_summarize_sales_rounds_grand_total_once_across_all_records() -> None:
++    records = [
++        # Each product rounds down to 0.00, but combined exact sum is 0.008 -> 0.01
++        SaleRecord(product="Alpha", quantity=1, unit_price=Decimal("0.004")),
++        SaleRecord(product="Beta", quantity=1, unit_price=Decimal("0.004")),
++    ]
++    report = summarize_sales(records)
++    assert report.products == [
++        ProductSummary(product="Alpha", total_quantity=1, total_revenue=Decimal("0.00")),
++        ProductSummary(product="Beta", total_quantity=1, total_revenue=Decimal("0.00")),
++    ]
++    assert report.total_quantity == 2
++    assert report.total_revenue == Decimal("0.01")
++
++
++def test_summarize_sales_handles_empty_records() -> None:
++    report = summarize_sales([])
++    assert report == SalesReport(
++        products=[],
++        total_quantity=0,
++        total_revenue=Decimal("0.00"),
++    )
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index 6df1169..7e780ae 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -32,6 +32,7 @@ def test_example_1_csv_to_json(tmp_path: Path, capsys: pytest.CaptureFixture[str
+     assert json.loads(output_file.read_text(encoding="utf-8")) == [
+         {"product": "Keyboard", "total_quantity": 3, "total_revenue": 135.0},
+         {"product": "Mouse", "total_quantity": 3, "total_revenue": 60.0},
++        {"product": "TOTAL", "total_quantity": 6, "total_revenue": 195.0},
+     ]
+ 
+ 
+@@ -58,6 +59,7 @@ def test_example_2_json_to_csv(tmp_path: Path, capsys: pytest.CaptureFixture[str
+         "product,total_quantity,total_revenue\n"
+         "Keyboard,3,135.00\n"
+         "Mouse,3,60.00\n"
++        "TOTAL,6,195.00\n"
+     ).encode("utf-8")
+ 
+ 
+@@ -107,6 +109,7 @@ def test_format_flag_overrides_output_extension(tmp_path: Path) -> None:
+     assert exit_code == 0
+     assert json.loads(output_file.read_text(encoding="utf-8")) == [
+         {"product": "Pen", "total_quantity": 4, "total_revenue": 6.0},
++        {"product": "TOTAL", "total_quantity": 4, "total_revenue": 6.0},
+     ]
+ 
+ 
+@@ -149,4 +152,35 @@ def test_module_entrypoint_via_subprocess(tmp_path: Path) -> None:
+     assert proc.returncode == 0
+     assert json.loads(output_file.read_text(encoding="utf-8")) == [
+         {"product": "Book", "total_quantity": 2, "total_revenue": 25.0},
++        {"product": "TOTAL", "total_quantity": 2, "total_revenue": 25.0},
++    ]
++
++
++def test_cli_grand_total_computed_across_all_valid_records(tmp_path: Path) -> None:
++    input_file = tmp_path / "fractional.json"
++    input_file.write_text(
++        json.dumps(
++            [
++                {"product": "Alpha", "quantity": 1, "unit_price": 0.004},
++                {"product": "Beta", "quantity": 1, "unit_price": 0.004},
++            ]
++        ),
++        encoding="utf-8",
++    )
++    csv_output = tmp_path / "summary.csv"
++    json_output = tmp_path / "summary.json"
++
++    assert main(["--input", str(input_file), "--output", str(csv_output)]) == 0
++    assert main(["--input", str(input_file), "--output", str(json_output)]) == 0
++
++    assert csv_output.read_bytes() == (
++        "product,total_quantity,total_revenue\n"
++        "Alpha,1,0.00\n"
++        "Beta,1,0.00\n"
++        "TOTAL,2,0.01\n"
++    ).encode("utf-8")
++    assert json.loads(json_output.read_text(encoding="utf-8")) == [
++        {"product": "Alpha", "total_quantity": 1, "total_revenue": 0.0},
++        {"product": "Beta", "total_quantity": 1, "total_revenue": 0.0},
++        {"product": "TOTAL", "total_quantity": 2, "total_revenue": 0.01},
+     ]
+diff --git a/tests/test_io_handlers.py b/tests/test_io_handlers.py
+index f3d097f..2eeafb2 100644
+--- a/tests/test_io_handlers.py
++++ b/tests/test_io_handlers.py
+@@ -17,6 +17,7 @@ from sales_analyser.models import (
+     MalformedInputError,
+     ProductSummary,
+     SaleRecord,
++    SalesReport,
+     UnsupportedFormatError,
+     ValidationError,
+ )
+@@ -132,6 +133,7 @@ def test_writers_create_parent_dirs_overwrite_and_format_cleanly(tmp_path: Path)
+         "product,total_quantity,total_revenue\n"
+         "Caf├®,3,135.00\n"
+         "Mouse,3,60.00\n"
++        "TOTAL,6,195.00\n"
+     ).encode("utf-8")
+ 
+     json_out = tmp_path / "nested" / "dir" / "summary.json"
+@@ -142,4 +144,33 @@ def test_writers_create_parent_dirs_overwrite_and_format_cleanly(tmp_path: Path)
+     assert json.loads(text) == [
+         {"product": "Caf├®", "total_quantity": 3, "total_revenue": 135.0},
+         {"product": "Mouse", "total_quantity": 3, "total_revenue": 60.0},
++        {"product": "TOTAL", "total_quantity": 6, "total_revenue": 195.0},
++    ]
++
++
++def test_writers_use_sales_report_grand_total_directly(tmp_path: Path) -> None:
++    report = SalesReport(
++        products=[
++            ProductSummary(product="Alpha", total_quantity=1, total_revenue=Decimal("0.00")),
++            ProductSummary(product="Beta", total_quantity=1, total_revenue=Decimal("0.00")),
++        ],
++        total_quantity=2,
++        total_revenue=Decimal("0.01"),
++    )
++
++    csv_out = tmp_path / "report.csv"
++    CsvSummaryWriter().write(report, csv_out)
++    assert csv_out.read_bytes() == (
++        "product,total_quantity,total_revenue\n"
++        "Alpha,1,0.00\n"
++        "Beta,1,0.00\n"
++        "TOTAL,2,0.01\n"
++    ).encode("utf-8")
++
++    json_out = tmp_path / "report.json"
++    JsonSummaryWriter().write(report, json_out)
++    assert json.loads(json_out.read_text(encoding="utf-8")) == [
++        {"product": "Alpha", "total_quantity": 1, "total_revenue": 0.0},
++        {"product": "Beta", "total_quantity": 1, "total_revenue": 0.0},
++        {"product": "TOTAL", "total_quantity": 2, "total_revenue": 0.01},
+     ]
