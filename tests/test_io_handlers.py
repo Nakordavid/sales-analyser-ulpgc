@@ -122,10 +122,14 @@ def test_json_reader_rejects_malformed_and_invalid_inputs(
 
 
 def test_writers_create_parent_dirs_overwrite_and_format_cleanly(tmp_path: Path) -> None:
-    summaries = [
-        ProductSummary(product="Café", total_quantity=3, total_revenue=Decimal("135.00")),
-        ProductSummary(product="Mouse", total_quantity=3, total_revenue=Decimal("60.00")),
-    ]
+    summaries = SalesReport(
+        products=[
+            ProductSummary(product="Café", total_quantity=3, total_revenue=Decimal("135.00")),
+            ProductSummary(product="Mouse", total_quantity=3, total_revenue=Decimal("60.00")),
+        ],
+        total_quantity=6,
+        total_revenue=Decimal("195.00"),
+    )
 
     csv_out = tmp_path / "nested" / "dir" / "summary.csv"
     CsvSummaryWriter().write(summaries, csv_out)
@@ -174,3 +178,26 @@ def test_writers_use_sales_report_grand_total_directly(tmp_path: Path) -> None:
         {"product": "Beta", "total_quantity": 1, "total_revenue": 0.0},
         {"product": "TOTAL", "total_quantity": 2, "total_revenue": 0.01},
     ]
+
+
+@pytest.mark.parametrize("writer_cls", [CsvSummaryWriter, JsonSummaryWriter])
+def test_writers_reject_plain_lists_so_grand_total_has_one_source(
+    tmp_path: Path, writer_cls: type
+) -> None:
+    products = [ProductSummary(product="A", total_quantity=1, total_revenue=Decimal("0.01"))]
+    with pytest.raises(TypeError, match="SalesReport"):
+        writer_cls().write(products, tmp_path / "out.csv")
+    assert not (tmp_path / "out.csv").exists()
+
+
+def test_grand_total_is_rounded_once_not_summed_from_rounded_rows(tmp_path: Path) -> None:
+    from sales_analyser.aggregator import summarize_sales
+    from sales_analyser.models import SaleRecord
+
+    records = [
+        SaleRecord("A", 1, Decimal("0.005")),
+        SaleRecord("B", 1, Decimal("0.005")),
+    ]
+    out = tmp_path / "summary.csv"
+    CsvSummaryWriter().write(summarize_sales(records), out)
+    assert out.read_text(encoding="utf-8").splitlines()[-1] == "TOTAL,2,0.01"

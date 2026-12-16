@@ -12,7 +12,7 @@ The application follows a clean separation of concerns divided into four small m
    - `validate_record(raw: dict, index: int, *, allow_numeric_strings: bool = True) -> SaleRecord`: Converts and validates raw dictionary fields into a `SaleRecord` (ignoring extra keys, rejecting booleans, floats in `quantity`, non-finite values, and scientific notation in string numbers, and using 1-based line/record `index` in `ValidationError` messages).
 3. **`io_handlers.py` (Format Readers & Writers):**
    - `SaleReader` (Protocol/ABC) with `CsvSaleReader` (`utf-8-sig`, validates headers, rejects duplicate headers, blank lines, and inconsistent column counts, tracks 1-based line numbers) and `JsonSaleReader` (`utf-8`, `parse_float=Decimal`, `parse_constant` rejecting `NaN`/`Infinity`/`-Infinity`, 1-based record numbers, strict JSON field types).
-   - `SummaryWriter` (Protocol/ABC) with `CsvSummaryWriter` (`utf-8`, `lineterminator="\n"`, 2-decimal `total_revenue`, trailing `TOTAL` row) and `JsonSummaryWriter` (`utf-8`, `indent=2`, `ensure_ascii=False`, `float` `total_revenue`, trailing `"TOTAL"` object), both creating missing parent directories and overwriting existing output files.
+   - `SummaryWriter` (Protocol/ABC) with `CsvSummaryWriter` (`utf-8`, `lineterminator="\n"`, 2-decimal `total_revenue`, trailing `TOTAL` row) and `JsonSummaryWriter` (`utf-8`, `indent=2`, `ensure_ascii=False`, `float` `total_revenue`, trailing `"TOTAL"` object), both creating missing parent directories and overwriting existing output files. Since v0.2.1 both writers accept only a `SalesReport`, so the grand total is calculated in one place (`summarize_sales`) instead of being recomputed by the writers.
    - Factory functions `get_reader(path: Path)` and `get_writer(path: Path, fmt: str | None)` to resolve handlers by case-insensitive extension/flag.
 4. **`aggregator.py` (Business Logic):**
    - `aggregate_sales(records: list[SaleRecord]) -> list[ProductSummary]`: Groups records by case-sensitive trimmed `product`, sums quantities and exact `Decimal` revenues, rounds final per-product total to 2 decimal places (`ROUND_HALF_UP`), and sorts alphabetically (`sorted()`) by `product`.
@@ -30,7 +30,7 @@ The application follows a clean separation of concerns divided into four small m
 ### Design Pattern: Strategy + Simple Factory
 - **Problem:** Supporting multiple interchangeable input and output serialization formats (`.csv` and `.json`) without tangling format-specific `if/elif` parsing logic inside the core aggregation workflow.
 - **Participants:**
-  - *Strategy Interfaces:* `SaleReader` and `SummaryWriter` (defining `read(path) -> list[SaleRecord]` and `write(summaries, path) -> None`).
+  - *Strategy Interfaces:* `SaleReader` and `SummaryWriter` (defining `read(path) -> list[SaleRecord]` and `write(report: SalesReport, path) -> None`).
   - *Concrete Strategies:* `CsvSaleReader`, `JsonSaleReader`, `CsvSummaryWriter`, `JsonSummaryWriter`.
   - *Simple Factory / Context:* `get_reader()` / `get_writer()` resolve the concrete strategy, and `cli.py` executes it.
 - **Benefit:** Keeps each parser/serializer small, independently testable, and decoupled from domain aggregation.

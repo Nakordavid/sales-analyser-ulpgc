@@ -6,9 +6,8 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from typing import Any, Protocol, Sequence
+from typing import Any, Protocol
 
-from sales_analyser.aggregator import round_revenue
 from sales_analyser.models import (
     MalformedInputError,
     ProductSummary,
@@ -32,9 +31,7 @@ class SaleReader(Protocol):
 class SummaryWriter(Protocol):
     """Strategy interface for writing aggregated product summaries to disk."""
 
-    def write(
-        self, summaries: Sequence[ProductSummary] | SalesReport, path: Path
-    ) -> None:
+    def write(self, report: SalesReport, path: Path) -> None:
         """Serialize product summaries and grand total to the given file path."""
 
 
@@ -182,27 +179,23 @@ class JsonSaleReader:
         return records
 
 
-def _build_output_rows(
-    summaries: Sequence[ProductSummary] | SalesReport,
-) -> list[ProductSummary]:
-    """Return product rows followed by the overall TOTAL summary row."""
-    if isinstance(summaries, SalesReport):
-        products = list(summaries.products)
-        total_quantity = summaries.total_quantity
-        total_revenue = summaries.total_revenue
-    else:
-        products = list(summaries)
-        total_quantity = sum(item.total_quantity for item in products)
-        total_revenue = round_revenue(
-            sum((item.total_revenue for item in products), Decimal("0"))
-        )
+def _build_output_rows(report: SalesReport) -> list[ProductSummary]:
+    """Return product rows followed by the overall TOTAL summary row.
 
+    The grand total is taken from the SalesReport computed by the aggregator,
+    so there is a single place where it is calculated and rounded.
+    """
+    if not isinstance(report, SalesReport):
+        raise TypeError(
+            "Summary writers expect a SalesReport (use summarize_sales()), "
+            f"got {type(report).__name__}."
+        )
     return [
-        *products,
+        *report.products,
         ProductSummary(
             product=_TOTAL_ROW_LABEL,
-            total_quantity=total_quantity,
-            total_revenue=total_revenue,
+            total_quantity=report.total_quantity,
+            total_revenue=report.total_revenue,
         ),
     ]
 
@@ -210,10 +203,8 @@ def _build_output_rows(
 class CsvSummaryWriter:
     """Writes aggregated product summaries in CSV format."""
 
-    def write(
-        self, summaries: Sequence[ProductSummary] | SalesReport, path: Path
-    ) -> None:
-        rows = _build_output_rows(summaries)
+    def write(self, report: SalesReport, path: Path) -> None:
+        rows = _build_output_rows(report)
 
         def _write(handle: Any) -> None:
             writer = csv.writer(handle, lineterminator="\n")
@@ -233,10 +224,8 @@ class CsvSummaryWriter:
 class JsonSummaryWriter:
     """Writes aggregated product summaries in JSON format."""
 
-    def write(
-        self, summaries: Sequence[ProductSummary] | SalesReport, path: Path
-    ) -> None:
-        rows = _build_output_rows(summaries)
+    def write(self, report: SalesReport, path: Path) -> None:
+        rows = _build_output_rows(report)
         payload = [
             {
                 "product": summary.product,
