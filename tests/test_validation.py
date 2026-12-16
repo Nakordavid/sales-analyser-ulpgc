@@ -123,3 +123,18 @@ def test_validate_record_rejects_missing_fields() -> None:
             index=5,
             location_label="line",
         )
+
+
+@pytest.mark.parametrize("reserved", ["TOTAL", "total", "  Total  "])
+def test_validate_record_rejects_reserved_summary_label(reserved: str) -> None:
+    with pytest.raises(ValidationError, match=r"Line 2:.*product.*reserved"):
+        validate_record(
+            {"product": reserved, "quantity": 1, "unit_price": "5.00"},
+            index=2,
+            location_label="line",
+        )
+
+
+def test_validate_record_accepts_names_that_only_contain_total() -> None:
+    record = validate_record({"product": "Total Care Kit", "quantity": 1, "unit_price": 3}, index=1)
+    assert record.product == "Total Care Kit"

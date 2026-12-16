@@ -11,7 +11,7 @@
 
 ## 3. Numbered Functional Requirements
 - **REQ-01 (Input Ingestion):** The application shall accept an input file path via `--input <path>` and detect the input format from the file extension (`.csv` or `.json`, case-insensitive).
-- **REQ-02 (Record Validation):** Each sale record must contain `product` (non-empty string after `.strip()`, rejecting non-string values), `quantity` (strictly positive integer $> 0$, rejecting booleans, floats, and scientific notation), and `unit_price` (non-negative finite number $\ge 0$, rejecting booleans, `NaN`, `Infinity`, `-Infinity`, and scientific notation in CSV strings; parsed with `Decimal` / `parse_float=Decimal` in JSON).
+- **REQ-02 (Record Validation):** Each sale record must contain `product` (non-empty string after `.strip()`, rejecting non-string values and the reserved name `TOTAL` in any letter case, because that label is used for the summary row), `quantity` (strictly positive integer $> 0$, rejecting booleans, floats, and scientific notation), and `unit_price` (non-negative finite number $\ge 0$, rejecting booleans, `NaN`, `Infinity`, `-Infinity`, and scientific notation in CSV strings; parsed with `Decimal` / `parse_float=Decimal` in JSON).
 - **REQ-03 (Malformed & Invalid Input Handling):** The application shall reject unsupported file extensions/formats, missing/unreadable files, invalid CLI arguments, syntactically malformed CSV/JSON files (including duplicate CSV headers, inconsistent column counts, and blank rows inside CSV), empty datasets (no valid records), and records with missing fields or invalid values by exiting with exit code `1` and printing a clear, human-readable error message to `stderr` (identifying the 1-based line/record number when applicable). Extra CSV columns or extra JSON object keys are ignored if required fields are valid.
 - **REQ-04 (Aggregation by Product & Grand Total):** The application shall group valid records by exact trimmed `product` name (case-sensitive), summing total `quantity` sold and calculating total `revenue` ($\sum (\text{quantity} \times \text{unit\_price})$) using exact `Decimal` arithmetic and rounding the final per-product total to 2 decimal places (`ROUND_HALF_UP`). Output products shall be sorted alphabetically (`sorted()`) by `product` name for deterministic output. It shall also compute the overall `total_quantity` and `total_revenue` across all valid records using exact `Decimal` arithmetic rounded once to 2 decimal places (`ROUND_HALF_UP`).
 - **REQ-05 (Summary Export):** The application shall write the aggregated summary to the path specified via `--output <path>` (creating missing parent directories automatically and overwriting existing output files) in either CSV (UTF-8, `\n` line endings, revenue formatted to 2 decimal places) or JSON (UTF-8, `indent=2`, `ensure_ascii=False`, `total_revenue` serialized as a JSON `float` converted from the rounded `Decimal`) format, inferred from the output file extension (`.csv` or `.json`, case-insensitive), or overridden via case-insensitive `--format <csv|json>`. Both CSV and JSON outputs shall append a final `"TOTAL"` summary row/entry containing the overall `total_quantity` and `total_revenue`.
@@ -40,7 +40,7 @@
 - Non-existent input path or directory passed instead of a file.
 - Malformed JSON (broken syntax, `NaN`/`Infinity`/`-Infinity`, root JSON value is an object/number instead of a list, non-object element) or malformed CSV (missing required headers, duplicate headers, inconsistent column count, blank rows inside CSV).
 - Empty file or JSON list `[]` with zero records.
-- Invalid field values: empty/whitespace-only or non-string `product` (`""`, `"   "`, `123`), `quantity <= 0` (`0`, `-3`), boolean or non-integer `quantity` (`true`, `2.5`, `2.0`, `"abc"`), boolean, negative, scientific-notation CSV string, or non-finite/non-numeric `unit_price` (`false`, `-10.00`, `"free"`, `NaN`, `Infinity`).
+- Invalid field values: empty/whitespace-only, non-string or reserved `product` (`""`, `"   "`, `123`, `"TOTAL"`, `"total"`), `quantity <= 0` (`0`, `-3`), boolean or non-integer `quantity` (`true`, `2.5`, `2.0`, `"abc"`), boolean, negative, scientific-notation CSV string, or non-finite/non-numeric `unit_price` (`false`, `-10.00`, `"free"`, `NaN`, `Infinity`).
 
 ## 5. Acceptance Examples
 ### Example 1: Valid CSV to JSON Aggregation
@@ -83,6 +83,12 @@
 - **Command:** `python -m sales_analyser --input data.xml --output out/summary.json`
 - **Expected Exit Code:** `1`
 - **Expected `stderr`:** Message indicating unsupported input format `.xml` (supported: `.csv`, `.json`).
+
+### Example 5: Reserved Product Name Rejection (added in v0.2.1)
+- **Input:** CSV row `TOTAL,1,5.00` on line 2.
+- **Command:** `python -m sales_analyser --input reserved.csv --output out/summary.csv`
+- **Expected Exit Code:** `1`
+- **Expected `stderr`:** Message referencing line 2 and the reserved `product` name `TOTAL`; no output file is created.
 
 ## 6. Persistence & Scope Exclusions
 - **Persistence:** Stateless file-to-file batch processing. No database or background daemon is required; input files are read from disk and summary files are written to disk.

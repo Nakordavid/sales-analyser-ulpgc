@@ -184,3 +184,22 @@ def test_cli_grand_total_computed_across_all_valid_records(tmp_path: Path) -> No
         {"product": "Beta", "total_quantity": 1, "total_revenue": 0.0},
         {"product": "TOTAL", "total_quantity": 2, "total_revenue": 0.01},
     ]
+
+
+def test_example_5_reserved_product_name_rejected(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    input_file = tmp_path / "reserved.csv"
+    input_file.write_text(
+        "product,quantity,unit_price\nTOTAL,1,5.00\nMouse,1,1.00\n",
+        encoding="utf-8",
+    )
+    output_file = tmp_path / "out" / "summary.csv"
+
+    exit_code = main(["--input", str(input_file), "--output", str(output_file)])
+    captured = capsys.readouterr()
+
+    assert exit_code == 1
+    assert "Line 2" in captured.err
+    assert "reserved" in captured.err
+    assert not output_file.exists()

@@ -8,6 +8,9 @@ from typing import Any
 from sales_analyser.models import SaleRecord, ValidationError
 
 _REQUIRED_FIELDS = ("product", "quantity", "unit_price")
+# Label used by the writers for the grand-total row; an input product with the
+# same name (case-insensitive) would make the output ambiguous.
+RESERVED_PRODUCT_NAME = "TOTAL"
 _INT_RE = re.compile(r"[+-]?\d+", re.ASCII)
 _DECIMAL_RE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", re.ASCII)
 
@@ -20,6 +23,11 @@ def _validate_product(value: Any, prefix: str) -> str:
     trimmed = value.strip()
     if not trimmed:
         raise ValidationError(f"{prefix}: invalid 'product' (must be non-empty).")
+    if trimmed.casefold() == RESERVED_PRODUCT_NAME.casefold():
+        raise ValidationError(
+            f"{prefix}: invalid 'product' ({trimmed!r}): "
+            f"'{RESERVED_PRODUCT_NAME}' is reserved for the summary row."
+        )
     return trimmed
 
 

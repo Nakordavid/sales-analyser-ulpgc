@@ -16,10 +16,10 @@ from sales_analyser.models import (
     SalesReport,
     UnsupportedFormatError,
 )
-from sales_analyser.validation import validate_record
+from sales_analyser.validation import RESERVED_PRODUCT_NAME, validate_record
 
 _REQUIRED_CSV_HEADERS = ("product", "quantity", "unit_price")
-_TOTAL_ROW_LABEL = "TOTAL"
+_TOTAL_ROW_LABEL = RESERVED_PRODUCT_NAME
 
 
 class SaleReader(Protocol):
