@@ -29,8 +29,24 @@ pytest -v
 
 ## Docker
 
+Build the image and run the test suite inside the container:
+
 ```bash
 docker build -t sales-analyser .
 docker run --rm sales-analyser pytest -v
-docker run --rm sales-analyser python -m sales_analyser --input examples/sales.csv --output /tmp/summary.json
 ```
+
+Run the application inside the container. The `out/` folder is mounted from the host,
+so the generated summary stays on your computer after the container is removed:
+
+```bash
+# Linux / macOS
+docker run --rm -v "$PWD/out:/app/out" sales-analyser python -m sales_analyser --input examples/sales.csv --output out/summary.json
+
+# Windows PowerShell
+docker run --rm -v "${PWD}/out:/app/out" sales-analyser python -m sales_analyser --input examples/sales.csv --output out/summary.json
+```
+
+The same build, tests and acceptance examples run automatically in GitHub Actions
+(`.github/workflows/docker.yml`) on every push to `main`, `develop`, `hotfix/*` and `release/*`.
+The application is stateless (file in, file out), so no database volume is needed.

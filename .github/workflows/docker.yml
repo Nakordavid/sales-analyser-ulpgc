@@ -1,0 +1,46 @@
+name: docker-verification
+
+# Builds the application image and runs the tests and the acceptance
+# examples inside Docker. The job log is our Docker evidence, because the
+# lab computers do not have Docker installed.
+
+on:
+  push:
+    branches: [main, develop, "hotfix/**", "release/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t sales-analyser .
+
+      - name: Run tests in the container
+        run: docker run --rm sales-analyser pytest -v
+
+      - name: Acceptance example 1 (CSV -> JSON)
+        run: |
+          mkdir -p out
+          docker run --rm -v "$PWD/out:/app/out" sales-analyser \
+            python -m sales_analyser --input examples/sales.csv --output out/summary.json
+          cat out/summary.json
+
+      - name: Acceptance example 2 (JSON -> CSV)
+        run: |
+          docker run --rm -v "$PWD/out:/app/out" sales-analyser \
+            python -m sales_analyser --input examples/sales.json --output out/summary.csv
+          cat out/summary.csv
+
+      - name: Acceptance examples 4 and 5 (must fail with exit code 1)
+        run: |
+          set +e
+          docker run --rm sales-analyser python -m sales_analyser --input data.xml --output out/x.json
+          test $? -eq 1 || exit 1
+          docker run --rm sales-analyser sh -c \
+            "printf 'product,quantity,unit_price\nTOTAL,1,5.00\n' > /tmp/r.csv && python -m sales_analyser --input /tmp/r.csv --output /tmp/r.json"
+          test $? -eq 1 || exit 1
+          echo "Both invalid inputs were rejected with exit code 1."
