@@ -1,0 +1,13 @@
+=== Defect A: product named 'TOTAL' ===
+exit code: 1
+stdout: 
+stderr: Error: Line 2: invalid 'product' ('TOTAL'): 'TOTAL' is reserved for the summary row.
+output file: (not created)
+=== Defect B: two grand-total code paths ===
+writer(SalesReport):
+product,total_quantity,total_revenue
+A,1,0.01
+B,1,0.01
+TOTAL,2,0.01
+
+writer(list[ProductSummary]): rejected -> Summary writers expect a SalesReport (use summarize_sales()), got list.
