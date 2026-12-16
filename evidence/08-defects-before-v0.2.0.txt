@@ -1,0 +1,23 @@
+=== Defect A: product named 'TOTAL' ===
+exit code: 0
+stdout: Processed 2 records across 2 unique products. Summary written to C:\Users\HP\AppData\Local\Temp\tmpqzjhnmtj\out\reserved.csv
+stderr: 
+output file:
+product,total_quantity,total_revenue
+Mouse,1,1.00
+TOTAL,1,5.00
+TOTAL,2,6.00
+
+=== Defect B: two grand-total code paths ===
+writer(SalesReport):
+product,total_quantity,total_revenue
+A,1,0.01
+B,1,0.01
+TOTAL,2,0.01
+
+writer(list[ProductSummary]):
+product,total_quantity,total_revenue
+A,1,0.01
+B,1,0.01
+TOTAL,2,0.02
+
